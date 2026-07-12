@@ -602,6 +602,50 @@ class TestBuildNodeTree:
         result = build_node_tree(mapping)
         assert len(result["root"].children_nodes) == 0
 
+    def test_parent_only_links(self) -> None:
+        """Nodes link via parent pointers when children arrays are absent.
+
+        ChatGPT exports from ~July 2026 omit the children arrays entirely.
+        """
+        mapping = {
+            "root": Node(id="root", parent=None),
+            "child1": Node(id="child1", parent="root"),
+            "child2": Node(id="child2", parent="child1"),
+        }
+
+        result = build_node_tree(mapping)
+
+        assert result["child1"].parent_node == result["root"]
+        assert result["child2"].parent_node == result["child1"]
+        assert result["root"].children_nodes == [result["child1"]]
+        assert result["child1"].children_nodes == [result["child2"]]
+
+    def test_parent_only_links_skip_self_and_missing_parents(self) -> None:
+        """Self-referencing or dangling parent pointers are ignored."""
+        mapping = {
+            "selfie": Node(id="selfie", parent="selfie"),
+            "orphan": Node(id="orphan", parent="missing_id"),
+        }
+
+        result = build_node_tree(mapping)
+
+        assert result["selfie"].parent_node is None
+        assert result["selfie"].children_nodes == []
+        assert result["orphan"].parent_node is None
+
+    def test_children_arrays_win_over_conflicting_parent(self) -> None:
+        """Children arrays take precedence when parent pointers disagree."""
+        mapping = {
+            "root": Node(id="root", parent=None, children=["child"]),
+            "other": Node(id="other", parent=None, children=[]),
+            "child": Node(id="child", parent="other", children=[]),
+        }
+
+        result = build_node_tree(mapping)
+
+        assert result["child"].parent_node == result["root"]
+        assert result["other"].children_nodes == []
+
 
 def test_ordered_nodes_handles_parent_cycles() -> None:
     """Active-branch ordering should not loop forever on malformed cycles."""
@@ -629,6 +673,66 @@ def test_ordered_nodes_handles_parent_cycles() -> None:
 
     ordered = conv.ordered_nodes
     assert [node.id for node in ordered] == ["root", "child"]
+
+
+def test_ordered_nodes_with_parent_only_mapping() -> None:
+    """Active branch covers the full thread for July 2026 exports.
+
+    These exports omit the children arrays (and message status/weight),
+    leaving only parent pointers to reconstruct the tree. Regression test
+    for exports where only the last message was rendered.
+    """
+    ts = datetime(2026, 7, 6, tzinfo=UTC).timestamp()
+
+    def message(node_id: str, role: str, text: str) -> dict:
+        return {
+            "id": node_id,
+            "author": {"role": role, "metadata": {}},
+            "create_time": ts,
+            "content": {"content_type": "text", "parts": [text]},
+            "metadata": {},
+            "recipient": "all",
+        }
+
+    conv = Conversation(
+        title="July 2026 export",
+        create_time=datetime(2026, 7, 6, tzinfo=UTC),
+        update_time=datetime(2026, 7, 6, tzinfo=UTC),
+        mapping={
+            "root": {"id": "root", "message": None, "parent": None},
+            "user1": {
+                "id": "user1",
+                "message": message("user1", "user", "first question"),
+                "parent": "root",
+            },
+            "assistant1": {
+                "id": "assistant1",
+                "message": message("assistant1", "assistant", "first answer"),
+                "parent": "user1",
+            },
+            "user2": {
+                "id": "user2",
+                "message": message("user2", "user", "second question"),
+                "parent": "assistant1",
+            },
+            "assistant2": {
+                "id": "assistant2",
+                "message": message("assistant2", "assistant", "second answer"),
+                "parent": "user2",
+            },
+        },
+        current_node="assistant2",
+        conversation_id="july-2026-conv",
+    )
+
+    ordered = conv.ordered_nodes
+    assert [node.id for node in ordered] == [
+        "root",
+        "user1",
+        "assistant1",
+        "user2",
+        "assistant2",
+    ]
 
 
 # =============================================================================

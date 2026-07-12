@@ -82,6 +82,8 @@ Message extraction:
 
 Conversation traversal:
     └── active-branch traversal is cycle-safe (guards malformed parent graphs)
+    └── tree linking uses children arrays, falling back to parent pointers
+        (newer ChatGPT exports ~July 2026 omit children arrays)
 
 Archive extraction:
     └── ZIP extraction rejects traversal paths and symlink members

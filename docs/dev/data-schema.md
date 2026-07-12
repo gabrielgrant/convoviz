@@ -3,6 +3,7 @@
 ## ChatGPT Exports
 - **Structure**: A **DAG** (Tree), not a list.
 - **Navigation**: `mapping` contains nodes; `current_node` points to the active leaf.
+- **Format drift (~July 2026)**: Newer exports omit fields — message `status`/`weight` (defaulted in the model) and node `children` arrays (tree linking falls back to `parent` pointers in `build_node_tree`).
 - **Polymorphism**: `content.parts` is polymorphic (strings mixed with dicts).
 - **Top-level**: Can be a list OR `{ conversations: [...] }`.
 - **Content Types**: `text`, `multimodal_text`, `code`, `execution_output`, `tether_browsing_display`, `tether_quote`, `reasoning_recap`, `thoughts` (all supported).

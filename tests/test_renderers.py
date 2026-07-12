@@ -297,6 +297,55 @@ class TestRenderConversation:
 
         assert "Orphan message" in markdown
 
+    def test_render_conversation_parent_only_mapping(self) -> None:
+        """All messages render for exports without children arrays.
+
+        ChatGPT exports from ~July 2026 omit the children arrays (and
+        message status/weight). Regression test for only the last message
+        being rendered.
+        """
+        ts = datetime(2026, 7, 6).timestamp()
+
+        def message(node_id: str, role: str, text: str) -> dict:
+            return {
+                "id": node_id,
+                "author": {"role": role, "metadata": {}},
+                "create_time": ts,
+                "content": {"content_type": "text", "parts": [text]},
+                "metadata": {},
+                "recipient": "all",
+            }
+
+        conv = Conversation(
+            title="July 2026 export",
+            create_time=datetime(2026, 7, 6),
+            update_time=datetime(2026, 7, 6),
+            mapping={
+                "root": {"id": "root", "message": None, "parent": None},
+                "user_node": {
+                    "id": "user_node",
+                    "message": message("user_node", "user", "The question"),
+                    "parent": "root",
+                },
+                "assistant_node": {
+                    "id": "assistant_node",
+                    "message": message(
+                        "assistant_node", "assistant", "The final answer"
+                    ),
+                    "parent": "user_node",
+                },
+            },
+            current_node="assistant_node",
+            conversation_id="july_2026_conv",
+        )
+        config = ConversationConfig()
+        headers = AuthorHeaders()
+
+        markdown = render_conversation(conv, config, headers)
+
+        assert "The question" in markdown
+        assert "The final answer" in markdown
+
     def test_render_conversation_with_images(
         self,
         mock_conversation: Conversation,

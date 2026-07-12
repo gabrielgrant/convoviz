@@ -3,6 +3,11 @@
 > **Note**: This changelog is informal and incomplete. It tracks the primary record of all functional and behavioral updates to Convoviz.
 > **APPEND-ONLY. DO NOT EDIT, REWRITE, OR DELETE PAST ENTRIES. ALL NEW UPDATES MUST BE ADDED TO THE TOP.**
 
+## July 12, 2026
+
+- **Parent-pointer tree linking**: `build_node_tree()` now falls back to node `parent` pointers when `children` arrays are absent. ChatGPT exports from ~July 2026 omit the `children` arrays, which previously left the tree unlinked and caused active-branch rendering to emit only the last message of each conversation (#62). Children arrays still take precedence when both are present.
+- **Tests**: Added regressions for parent-only mappings in `tests/test_models.py` (tree building, active-branch ordering) and `tests/test_renderers.py` (full conversation rendering).
+
 ## Recent Updates (February 23, 2026)
 
 - **Split conversation file support**: Loaders now accept both single-file (`conversations.json`) and split-file (`conversations-000.json` through `conversations-NNN.json`) ChatGPT export formats. ZIP validation, ZIP loading, and directory loading all handle both formats transparently, merging split files via `ConversationCollection.update()`.

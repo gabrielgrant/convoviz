@@ -63,11 +63,22 @@ def build_node_tree(mapping: dict[str, Node]) -> dict[str, Node]:
         node.children_nodes = []
         node.parent_node = None
 
-    # Build connections
+    # Build connections from children arrays
     for node in mapping.values():
         for child_id in node.children:
             if child_id in mapping:
                 child_node = mapping[child_id]
                 node.add_child(child_node)
+
+    # ChatGPT exports from ~July 2026 omit the children arrays, so fall back
+    # to parent pointers for any node left unlinked. Children arrays win when
+    # both are present and disagree.
+    for node in mapping.values():
+        if node.parent_node is not None:
+            continue
+        parent_id = node.parent
+        if parent_id is None or parent_id == node.id or parent_id not in mapping:
+            continue
+        mapping[parent_id].add_child(node)
 
     return mapping
